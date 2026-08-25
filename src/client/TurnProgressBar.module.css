@@ -1,0 +1,54 @@
+/* Turn rail: a sticky zero-height strip pinned to the conversation scrollport
+ * top, carrying a scrollable dot window (ten 9px dots + 7px gaps ≈ 153px) of
+ * loaded turns and dashed placeholders for whole-log turns still outside the
+ * window. */
+.rail {
+  position: sticky;
+  top: 18px;
+  z-index: 1;
+  height: 0;
+}
+
+.dots {
+  position: absolute;
+  left: 10px;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  max-height: 153px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.dots::-webkit-scrollbar {
+  display: none;
+}
+
+.tick {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  /* Solid page fill keeps each dot readable against the transcript behind it. */
+  background: var(--dsw-alias-bg-base);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.tick:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.active {
+  background: var(--dsw-alias-brand-primary);
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.placeholder {
+  composes: tick;
+  border-style: dashed;
+}

@@ -1,0 +1,9 @@
+# dsh-ui-turn-rail — installable bundle patch layer.
+
+# This patch inserts the plugin into the web profile's browser roster. The
+# host instrumentation (the `conversation.chat.rail` seat) is applied to the
+# checkout separately — see README.md "Host instrumentation".
+
+- insert:
+    - id: ui-turn-rail
+      name: 'dsh-ui-turn-rail'
