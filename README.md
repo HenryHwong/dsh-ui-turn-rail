@@ -38,10 +38,10 @@ This repository is a [DSH bundle](https://github.com/deepseek-ai/deepseek-harnes
 
 ```sh
 # From the git repository (no npm publish needed):
-dsh plugin --profile web add git+https://github.com/HenryHwong/dsh-ui-turn-rail.git
+dsh plugin --profile web add @huanghanheng/dsh-ui-turn-rail
 
 # Or, once published to npm (shorter spec):
-dsh plugin --profile web add dsh-ui-turn-rail
+dsh plugin --profile web add @huanghanheng/dsh-ui-turn-rail
 ```
 
 `dsh plugin` runs `pnpm add` in the profile directory and reconciles `dsh.profile.bundles` automatically: a dependency whose manifest declares `dsh.bundle.patch` joins the layer stack.
@@ -59,8 +59,8 @@ The package publishes to npm with build artifacts committed (`lib/`), so it inst
 
 ```sh
 # In the profile directory the app runs from (or the app itself):
-npm install dsh-ui-turn-rail
-# or: pnpm add dsh-ui-turn-rail
+npm install @huanghanheng/dsh-ui-turn-rail
+# or: pnpm add @huanghanheng/dsh-ui-turn-rail
 ```
 
 A manual `npm install` does **not** add the bundle layer automatically — declare it in the profile manifest so the patch inserts the plugin row:
@@ -68,25 +68,14 @@ A manual `npm install` does **not** add the bundle layer automatically — decla
 ```json
 // $DSH_HOME/profiles/web/package.json
 {
-  "dependencies": { "dsh-ui-turn-rail": "^0.1.0" },
-  "dsh": { "profile": { "bundles": ["dsh-ui-turn-rail"] } }
+  "dependencies": { "@huanghanheng/dsh-ui-turn-rail": "^0.1.0" },
+  "dsh": { "profile": { "bundles": ["@huanghanheng/dsh-ui-turn-rail"] } }
 }
 ```
 
-Or simply run `dsh plugin --profile web add dsh-ui-turn-rail`, which performs the install and the bundle-layer reconciliation for you (equivalent to Route 1).
+Or simply run `dsh plugin --profile web add @huanghanheng/dsh-ui-turn-rail`, which performs the install and the bundle-layer reconciliation for you (equivalent to Route 1).
 
 **Then apply the host instrumentation and rebuild**, exactly as in Route 1.
-
-### Publishing to npm (maintainer)
-
-Build artifacts are committed so the published package is immediately installable; rebuild them inside a harness workspace whenever `src/` changes (`pnpm --filter dsh-ui-turn-rail bundle` from the checkout the plugin lives in), then commit `lib/`.
-
-```sh
-npm login
-npm publish
-```
-
-If the unscoped name `dsh-ui-turn-rail` is taken on the registry, rename `package.json` `name` (and the `cordis.patch.yml` row) before publishing.
 
 ## Host instrumentation (cannot be packaged)
 

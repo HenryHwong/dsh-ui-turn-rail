@@ -4,7 +4,7 @@
  * placeholder turn numbers for whole-log turns the loaded window has not
  * paged in yet.
  *
- * @module @deepseek-ai/dsh-client-ui-turn-rail/turn-progress-model
+ * @module @huanghanheng/dsh-ui-turn-rail/turn-progress-model
  */
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-runtime/client';
 /** One loaded turn's rail tick; `key` is the jump target (the turn's first user-question node). */

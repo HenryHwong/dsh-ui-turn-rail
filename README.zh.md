@@ -38,10 +38,10 @@
 
 ```sh
 # 直接从 git 仓库安装（无需发版 npm）：
-dsh plugin --profile web add git+https://github.com/HenryHwong/dsh-ui-turn-rail.git
+dsh plugin --profile web add @huanghanheng/dsh-ui-turn-rail
 
 # 或发布到 npm 后（更短的 spec）：
-dsh plugin --profile web add dsh-ui-turn-rail
+dsh plugin --profile web add @huanghanheng/dsh-ui-turn-rail
 ```
 
 `dsh plugin` 在 profile 目录里执行 `pnpm add`，并自动对账 `dsh.profile.bundles`：manifest 声明了 `dsh.bundle.patch` 的依赖会自动加入层栈。
@@ -59,8 +59,8 @@ scripts/apply-instrumentation.sh /path/to/harness-checkout
 
 ```sh
 # 在应用运行的 profile 目录（或应用本身）里：
-npm install dsh-ui-turn-rail
-# 或：pnpm add dsh-ui-turn-rail
+npm install @huanghanheng/dsh-ui-turn-rail
+# 或：pnpm add @huanghanheng/dsh-ui-turn-rail
 ```
 
 手动 `npm install` **不会**自动加 bundle 层——需要在 profile manifest 里声明，补丁才会插入插件行：
@@ -68,25 +68,14 @@ npm install dsh-ui-turn-rail
 ```json
 // $DSH_HOME/profiles/web/package.json
 {
-  "dependencies": { "dsh-ui-turn-rail": "^0.1.0" },
-  "dsh": { "profile": { "bundles": ["dsh-ui-turn-rail"] } }
+  "dependencies": { "@huanghanheng/dsh-ui-turn-rail": "^0.1.0" },
+  "dsh": { "profile": { "bundles": ["@huanghanheng/dsh-ui-turn-rail"] } }
 }
 ```
 
-或者直接运行 `dsh plugin --profile web add dsh-ui-turn-rail`，它会替你完成安装与 bundle 层对账（等价于方式一）。
+或者直接运行 `dsh plugin --profile web add @huanghanheng/dsh-ui-turn-rail`，它会替你完成安装与 bundle 层对账（等价于方式一）。
 
 **然后应用宿主插桩并重建**，与方式一完全相同。
-
-### 发布到 npm（维护者）
-
-构建产物已提交，保证发布包立即可用；`src/` 有改动时请在 harness workspace 里重建（在插件所在的检出执行 `pnpm --filter dsh-ui-turn-rail bundle`），然后提交 `lib/`。
-
-```sh
-npm login
-npm publish
-```
-
-如果无 scope 的包名 `dsh-ui-turn-rail` 在 registry 上被占用，发布前请改 `package.json` 的 `name`（以及 `cordis.patch.yml` 里的行名）。
 
 ## 宿主插桩（无法打包的部分）
 

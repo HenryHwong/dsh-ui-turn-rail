@@ -1,6 +1,6 @@
 /**
- * Package-owned invariant companion for `@deepseek-ai/dsh-client-ui-turn-rail`.
- * @module @deepseek-ai/dsh-client-ui-turn-rail/invariant
+ * Package-owned invariant companion for `@huanghanheng/dsh-ui-turn-rail`.
+ * @module @huanghanheng/dsh-ui-turn-rail/invariant
  */
 import type { Context } from '@deepseek-ai/cordis';
 /** Cordis companion plugin name. */

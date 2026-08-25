@@ -1,5 +1,5 @@
 {
-  "name": "dsh-ui-turn-rail",
+  "name": "@huanghanheng/dsh-ui-turn-rail",
   "description": "Turn progress rail plugin for the DeepSeek Harness Web GUI: a sticky dot strip over the conversation scrollport with per-turn question summaries, one-click deep history loading, and AI-option summaries",
   "version": "0.1.0",
   "publishConfig": {
@@ -49,7 +49,7 @@
   },
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^0.1.0",
+    "@deepseek-ai/cordis": "^4.0.1",
     "@deepseek-ai/dsh-client-locale": "^0.1.0",
     "@deepseek-ai/dsh-client-runtime": "^0.1.0",
     "@deepseek-ai/dsh-client-ui-conversation": "^0.1.0",
@@ -69,7 +69,7 @@
     "@deepseek-ai/dsh-session-stats": "^0.1.0",
     "@testing-library/react": "^16.1.0",
     "@types/react": "~18.3.1",
-    "@deepseek-ai/cordis": "^0.1.0",
+    "@deepseek-ai/cordis": "^4.0.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },

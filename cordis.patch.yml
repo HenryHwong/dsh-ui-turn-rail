@@ -6,4 +6,4 @@
 
 - insert:
     - id: ui-turn-rail
-      name: 'dsh-ui-turn-rail'
+      name: '@huanghanheng/dsh-ui-turn-rail'
