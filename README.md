@@ -1,5 +1,7 @@
 # dsh-ui-turn-rail
 
+> **🌐 Language / 语言：** [**English**](README.md) · [简体中文](README.zh.md)
+
 Turn progress rail plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI: a sticky dot strip pinned to the conversation scrollport, one dot per loaded turn, with per-turn question summaries, one-click deep history loading, and summaries for AI-option picks.
 
 **GitHub topics**: `dsh-plugin` · `deepseek-harness`

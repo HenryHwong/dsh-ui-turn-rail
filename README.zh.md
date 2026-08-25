@@ -1,5 +1,7 @@
 # dsh-ui-turn-rail
 
+> **🌐 语言 / Language：** [English](README.md) · [**简体中文**](README.zh.md)
+
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI 的回合进度条插件：钉在会话滚动视口左侧的圆点竖条，已加载回合各一个圆点，支持每轮提问摘要、一次点击深度加载历史、以及 AI 选项的摘要显示。
 
 **GitHub 话题**：`dsh-plugin` · `deepseek-harness`
