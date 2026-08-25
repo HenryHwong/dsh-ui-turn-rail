@@ -1,0 +1,186 @@
+diff --git a/packages/client/ui-conversation/src/client/apply.ts b/packages/client/ui-conversation/src/client/apply.ts
+index 7920104d68..b1585f8ce9 100644
+--- a/packages/client/ui-conversation/src/client/apply.ts
++++ b/packages/client/ui-conversation/src/client/apply.ts
+@@ -386,6 +386,7 @@ export function apply(ctx: Context): void {
+     children: {
+       'conversation.chat.node': { kind: 'keyed', scope: 'session', inject: CHAT_NODE_INJECT },
+       'conversation.message.images': { kind: 'single', scope: 'session' },
++      'conversation.chat.rail': { kind: 'single', scope: 'session' },
+     },
+     store: chatStore,
+     inject: (sessionId: SessionId, actions: BoundActions<typeof chatStore>): ChatViewInjected => {
+@@ -401,7 +402,7 @@ export function apply(ctx: Context): void {
+           const cwd = sessions.list.getSnapshot().byId[sessionId]?.cwd
+           return workspaces.openPath(resolveWorkspacePath(cwd, path))
+         },
+-        loadOlder: () => { void scoped.loadOlder() },
++        loadOlder: () => scoped.loadOlder(),
+         loadImage: attachment => conversation.resolveImage(sessionId, attachment),
+         // Unregistered 'trajectory' id is safe: the tab ring falls back to
+         // the first view, and the untouched inspect target stays inert.
+diff --git a/packages/client/ui-conversation/src/client/chat/ChatView.tsx b/packages/client/ui-conversation/src/client/chat/ChatView.tsx
+index 80f9bc2d73..6988576242 100644
+--- a/packages/client/ui-conversation/src/client/chat/ChatView.tsx
++++ b/packages/client/ui-conversation/src/client/chat/ChatView.tsx
+@@ -215,11 +215,23 @@ export function ChatView({
+     [loadImage, renderSlot],
+   )
+   const runningTurnStart = useMemo(() => runningTurnStartTime(timeline), [timeline])
++  // Node key → owning turn, for scroll-position attribution (the turn rail
++  // seat derives its own ticks from the same snapshot).
++  const chat = useSession(s => s.chat)
++  const turnByKey = useMemo(() => {
++    const map = new Map<string, number>()
++    for (const turn of chat.timeline.turnOrder) {
++      for (const key of chat.locations.getTurn(turn)) map.set(key, turn)
++    }
++    return map
++  }, [chat])
+ 
+   const listRef = useRef<HTMLDivElement | null>(null)
+   const columnRef = useRef<HTMLDivElement | null>(null)
+   const atBottomRef = useRef(true)
+   const [atBottom, setAtBottom] = useState(true)
++  /** Turn nearest the transcript top edge; drives the progress rail marker. */
++  const [currentTurn, setCurrentTurn] = useState<number | undefined>(undefined)
+   /** Last position delivered or written on the main thread. */
+   const observedTopRef = useRef(0)
+   /** Paging anchor: semantic row/position at click, updated by reader scrolls
+@@ -247,9 +259,34 @@ export function ChatView({
+     observedTopRef.current = el.scrollTop
+     atBottomRef.current = true
+     setAtBottom(true)
++    setCurrentTurn(timeline.turnOrder.at(-1))
+     chatScroll.save(null)
+   }
+ 
++  /** Owning turn of a rendered node key, via the progress row map. */
++  const turnOf = (key: string | undefined): number | undefined => (
++    key === undefined ? undefined : turnByKey.get(key)
++  )
++
++  /** Scroll the transcript so the tick's target row sits at the top edge. */
++  const jumpTo = (key: string): void => {
++    const local = listRef.current
++    /* v8 ignore next -- ref-null guard: the rail renders alongside the mounted list. */
++    if (local === null) return
++    const el = scrollerOf(local)
++    const row = anchorElement(local, key)
++    if (row === null) return
++    el.scrollTop += flowTop(row, el)
++    observedTopRef.current = el.scrollTop
++    anchorRef.current = null
++    atBottomRef.current = false
++    setAtBottom(false)
++    const turn = turnByKey.get(key)
++    if (turn !== undefined) setCurrentTurn(turn)
++    const position = scrollPosition(local, el)
++    if (position !== null) chatScroll.save(position)
++  }
++
+   useLayoutEffect(() => {
+     const local = listRef.current
+     /* v8 ignore next -- ref-null guard: React attaches the ref before layout effects run. */
+@@ -271,6 +308,7 @@ export function ChatView({
+         const isAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_THRESHOLD + 1
+         atBottomRef.current = isAtBottom
+         setAtBottom(isAtBottom)
++        setCurrentTurn(isAtBottom ? timeline.turnOrder.at(-1) : turnOf(saved.anchorKey))
+         const normalized = isAtBottom ? null : scrollPosition(local, el)
+         if (isAtBottom) chatScroll.save(null)
+         else if (normalized !== null) chatScroll.save(normalized)
+@@ -336,6 +374,7 @@ export function ChatView({
+     atBottomRef.current = isAtBottom
+     setAtBottom(isAtBottom)
+     const position = isAtBottom ? null : scrollPosition(local, el)
++    setCurrentTurn(isAtBottom ? timeline.turnOrder.at(-1) : turnOf(position?.anchorKey))
+     if (isAtBottom) {
+       anchorRef.current = null
+     } else if (anchorRef.current !== null && position !== null) {
+@@ -396,7 +435,7 @@ export function ChatView({
+     if (!loadingOlder) anchorRef.current = null
+   }, [loadingOlder])
+ 
+-  const loadOlderAnchored = (): void => {
++  const loadOlderAnchored = (): Promise<void> => {
+     const local = listRef.current
+     /* v8 ignore next -- ref-null guard: the paging button renders inside the list tree. */
+     if (local !== null) {
+@@ -409,12 +448,19 @@ export function ChatView({
+         }
+       }
+     }
+-    loadOlder()
++    return loadOlder()
+   }
+ 
+   return (
+     <div className={css.root}>
+       <div ref={listRef} className={css.scroll}>
++        {renderSlot('conversation.chat.rail', {
++          currentTurn,
++          loadingOlder,
++          hasMore,
++          onJump: jumpTo,
++          onLoadOlder: loadOlderAnchored,
++        }, { fallback: null })}
+         <div ref={columnRef} className={css.column} data-chat-flow="">
+           {openState === 'loading' && <div className={css.hint}>{t('chat.loadingHistory')}</div>}
+           {openState === 'error' && openError !== null && (
+diff --git a/packages/client/ui-conversation/src/client/contract/slots.ts b/packages/client/ui-conversation/src/client/contract/slots.ts
+index 307ac38482..408e883a61 100644
+--- a/packages/client/ui-conversation/src/client/contract/slots.ts
++++ b/packages/client/ui-conversation/src/client/contract/slots.ts
+@@ -120,6 +120,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
+       hookContext: string
+       inject: ChatNodeTurnDataInjected
+     }
++    /**
++     * Optional turn-navigation strip pinned to the conversation scrollport.
++     * The chat view derives the ticks and hands both gestures; an absent
++     * occupant renders nothing (fallback null).
++     */
++    'conversation.chat.rail': { kind: 'single'; scope: 'session'; owner: ChatTurnRailOwnerProps }
+     /** Optional renderer for one consecutive group of durable message images. */
+     'conversation.message.images': { kind: 'single'; scope: 'session'; owner: MessageImagesOwnerProps }
+     /**
+@@ -412,6 +418,20 @@ export interface ChatNodeTurnDataInjected {
+   }
+ }
+ 
++/** Owner currency the chat view hands the `conversation.chat.rail` seat. */
++export interface ChatTurnRailOwnerProps {
++  /** Turn nearest the transcript top edge; drives the active dot. */
++  currentTurn: number | undefined
++  /** A history page is being prepended right now. */
++  loadingOlder: boolean
++  /** Whether older history still exists to page. */
++  hasMore: boolean
++  /** Scroll the transcript to one loaded tick's row. */
++  onJump: (key: string) => void
++  /** Page one older history batch; resolves when the prepend lands. */
++  onLoadOlder: () => Promise<void>
++}
++
+ /** Stable owner currency delivered to one keyed Chat business renderer. */
+ export interface ChatNodeOwnerProps {
+   /** Selected Tool call, when the shared details store names one. */
+@@ -757,7 +777,7 @@ export interface ChatViewInjected {
+    * hand the path off (the chat view shows that reason and a retry).
+    */
+   openFile: (path: string) => Promise<void>
+-  loadOlder: () => void
++  loadOlder: () => Promise<void>
+   /** Resolve a session-authorized historical image for inline display. */
+   loadImage: (attachment: ImageAttachmentRef) => Promise<string>
+   /** Hand a call off to the trajectory view: write the one-shot inspect target and switch tabs. */
+@@ -787,7 +807,7 @@ export interface ChatViewInjected {
+ /** Full chat-view component props: runtime & its Tool/command/tail render shares & store & injected & locale seat. */
+ export type ChatViewSlotProps =
+   PropsRuntime<'conversation.view'>
+-  & PropsRenderSlots<'conversation.chat.node' | 'conversation.message.images'>
++  & PropsRenderSlots<'conversation.chat.node' | 'conversation.message.images' | 'conversation.chat.rail'>
+   & PropsStore<ChatStore> & ChatViewInjected & PropsLocale<'conversation'>
+ 
+ /** Full props of the attachment plugin's composer entry. */

@@ -42,7 +42,14 @@ dsh plugin --profile web add dsh-ui-turn-rail
 
 `dsh plugin` 在 profile 目录里执行 `pnpm add`，并自动对账 `dsh.profile.bundles`：manifest 声明了 `dsh.bundle.patch` 的依赖会自动加入层栈。
 
-**然后请应用宿主插桩**（见下）——profile 运行的检出必须有该座位，进度条才会渲染。
+**然后应用宿主插桩**——profile 运行的检出必须有该座位，进度条才会渲染。本仓库附带现成补丁，一条命令应用（然后重建 web 客户端）：
+
+```sh
+scripts/apply-instrumentation.sh /path/to/harness-checkout
+(cd /path/to/harness-checkout && pnpm run build)
+```
+
+`dsh plugin add` 本身无法自动完成这一步：插桩要改 harness 自己的源码（ui-conversation），必须在检出上应用并重建——详见[宿主插桩](#宿主插桩无法打包的部分)。
 
 ### 方式 B——放进 fork 的 workspace
 
@@ -58,7 +65,7 @@ dsh plugin --profile web add dsh-ui-turn-rail
 
 ## 宿主插桩（无法打包的部分）
 
-座位声明在 ui-conversation 的槽位契约里，跳转/翻页手势必须操作 ChatView 的私有滚动锚定——这两者都无法作为插件交付。以下是确切的改动：
+座位声明在 ui-conversation 的槽位契约里，跳转/翻页手势必须操作 ChatView 的私有滚动锚定——这两者都无法作为插件交付，因此 `dsh plugin add` 无法自动化它。本仓库把确切改动存为 `patches/chat-rail-seat.patch`（基于 harness master `b150a551b8`）；用 `scripts/apply-instrumentation.sh` 或 `git apply --3way` 应用后重建即可。如果你的检出已有漂移，请按下述改动手工应用。以下是确切改动：
 
 ### `packages/client/ui-conversation/src/client/contract/slots.ts`
 

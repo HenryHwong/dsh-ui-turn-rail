@@ -42,7 +42,14 @@ dsh plugin --profile web add dsh-ui-turn-rail
 
 `dsh plugin` runs `pnpm add` in the profile directory and reconciles `dsh.profile.bundles` automatically: a dependency whose manifest declares `dsh.bundle.patch` joins the layer stack.
 
-**Then apply the host instrumentation** (below) to the checkout the profile runs from — the seat must exist for the rail to render.
+**Then apply the host instrumentation** to the checkout the profile runs from — the seat must exist for the rail to render. A ready-made patch ships in this repository, applied in one command (then rebuild the web client):
+
+```sh
+scripts/apply-instrumentation.sh /path/to/harness-checkout
+(cd /path/to/harness-checkout && pnpm run build)
+```
+
+`dsh plugin add` itself cannot apply this step: instrumentation edits the harness's own source (ui-conversation), so it must be applied to the checkout and rebuilt — see [Host instrumentation](#host-instrumentation).
 
 ### Option B — in-box in a fork
 
@@ -58,7 +65,7 @@ dsh plugin --profile web add dsh-ui-turn-rail
 
 ## Host instrumentation (cannot be packaged)
 
-The seat declaration lives in ui-conversation's slot contract, and the jump/paging gestures must operate ChatView's private scroll anchoring — neither can be delivered as a plugin. These are the exact edits:
+The seat declaration lives in ui-conversation's slot contract, and the jump/paging gestures must operate ChatView's private scroll anchoring — neither can be delivered as a plugin, so `dsh plugin add` cannot automate it. The repository ships the exact change as `patches/chat-rail-seat.patch` (against harness master `b150a551b8`); apply it with `scripts/apply-instrumentation.sh` or `git apply --3way`, then rebuild. If your checkout has drifted, hand-apply the edits below. These are the exact changes:
 
 ### `packages/client/ui-conversation/src/client/contract/slots.ts`
 
