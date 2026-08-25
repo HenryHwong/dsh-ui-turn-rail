@@ -28,7 +28,9 @@ A DeepSeek Harness checkout (or the published `@deepseek-ai/dsh-*` packages) wit
 
 ## Installation
 
-### Option A — standalone bundle via `dsh plugin`
+The plugin supports two installation routes. **Neither automates the host instrumentation** — that is a source-level patch to the harness checkout (see [Host instrumentation](#host-instrumentation)) and must be applied and rebuilt regardless of how the package is installed.
+
+### Route 1 — bundle install via `dsh plugin` (recommended)
 
 This repository is a [DSH bundle](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md): its `package.json` declares `dsh.bundle.patch` → `./cordis.patch.yml`, so the profile plugin manager installs it as a patch layer and the patch inserts the plugin into the web profile's browser roster.
 
@@ -36,7 +38,7 @@ This repository is a [DSH bundle](https://github.com/deepseek-ai/deepseek-harnes
 # From the git repository (no npm publish needed):
 dsh plugin --profile web add git+https://github.com/HenryHwong/dsh-ui-turn-rail.git
 
-# Or, once published to npm:
+# Or, once published to npm (shorter spec):
 dsh plugin --profile web add dsh-ui-turn-rail
 ```
 
@@ -49,19 +51,40 @@ scripts/apply-instrumentation.sh /path/to/harness-checkout
 (cd /path/to/harness-checkout && pnpm run build)
 ```
 
-`dsh plugin add` itself cannot apply this step: instrumentation edits the harness's own source (ui-conversation), so it must be applied to the checkout and rebuilt — see [Host instrumentation](#host-instrumentation).
+### Route 2 — manual npm install
 
-### Option B — in-box in a fork
+The package publishes to npm with build artifacts committed (`lib/`), so it installs like any package:
 
-1. Copy this repository's `src/`, `tests/`, `package.json`, `tsconfig.json`, and `tsdown.config.ts` into `packages/client/ui-turn-rail` of the harness checkout.
-2. Add the plugin row to `packages/bundle/web-app/cordis.patch.yml` (client roster section):
-   ```yaml
-   - id: ui-turn-rail
-     name: 'dsh-ui-turn-rail'
-   ```
-3. Add `"dsh-ui-turn-rail": "workspace:^"` to `packages/bundle/web-app/package.json` dependencies.
-4. Register the package: `tsconfig.client.json` reference + `tsconfig.base.json` paths mapping for the package name.
-5. `pnpm install` and apply the host instrumentation.
+```sh
+# In the profile directory the app runs from (or the app itself):
+npm install dsh-ui-turn-rail
+# or: pnpm add dsh-ui-turn-rail
+```
+
+A manual `npm install` does **not** add the bundle layer automatically — declare it in the profile manifest so the patch inserts the plugin row:
+
+```json
+// $DSH_HOME/profiles/web/package.json
+{
+  "dependencies": { "dsh-ui-turn-rail": "^0.1.0" },
+  "dsh": { "profile": { "bundles": ["dsh-ui-turn-rail"] } }
+}
+```
+
+Or simply run `dsh plugin --profile web add dsh-ui-turn-rail`, which performs the install and the bundle-layer reconciliation for you (equivalent to Route 1).
+
+**Then apply the host instrumentation and rebuild**, exactly as in Route 1.
+
+### Publishing to npm (maintainer)
+
+Build artifacts are committed so the published package is immediately installable; rebuild them inside a harness workspace whenever `src/` changes (`pnpm --filter dsh-ui-turn-rail bundle` from the checkout the plugin lives in), then commit `lib/`.
+
+```sh
+npm login
+npm publish
+```
+
+If the unscoped name `dsh-ui-turn-rail` is taken on the registry, rename `package.json` `name` (and the `cordis.patch.yml` row) before publishing.
 
 ## Host instrumentation (cannot be packaged)
 

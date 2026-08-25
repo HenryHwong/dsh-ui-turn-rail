@@ -28,7 +28,9 @@
 
 ## 安装
 
-### 方式 A——通过 `dsh plugin` 独立安装
+插件支持两种安装方式。**两种都不会自动化宿主插桩**——那是针对 harness 检出的源码级补丁（见[宿主插桩](#宿主插桩无法打包的部分)），无论包怎么装都必须应用并重建。
+
+### 方式一——通过 `dsh plugin` 的 bundle 安装（推荐）
 
 本仓库是一个 [DSH bundle](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md)：`package.json` 声明了 `dsh.bundle.patch` → `./cordis.patch.yml`，因此 profile 插件管理器会把它作为补丁层安装，补丁会把插件插入 web profile 的浏览器花名册。
 
@@ -36,7 +38,7 @@
 # 直接从 git 仓库安装（无需发版 npm）：
 dsh plugin --profile web add git+https://github.com/HenryHwong/dsh-ui-turn-rail.git
 
-# 或发布到 npm 后：
+# 或发布到 npm 后（更短的 spec）：
 dsh plugin --profile web add dsh-ui-turn-rail
 ```
 
@@ -49,19 +51,40 @@ scripts/apply-instrumentation.sh /path/to/harness-checkout
 (cd /path/to/harness-checkout && pnpm run build)
 ```
 
-`dsh plugin add` 本身无法自动完成这一步：插桩要改 harness 自己的源码（ui-conversation），必须在检出上应用并重建——详见[宿主插桩](#宿主插桩无法打包的部分)。
+### 方式二——手动 npm 安装
 
-### 方式 B——放进 fork 的 workspace
+包发布到 npm，且构建产物（`lib/`）已提交，因此可以像普通包一样安装：
 
-1. 把本仓库的 `src/`、`tests/`、`package.json`、`tsconfig.json`、`tsdown.config.ts` 复制到 harness 检出的 `packages/client/ui-turn-rail`。
-2. 在 `packages/bundle/web-app/cordis.patch.yml`（client 花名册段）加一行：
-   ```yaml
-   - id: ui-turn-rail
-     name: 'dsh-ui-turn-rail'
-   ```
-3. 在 `packages/bundle/web-app/package.json` 的依赖里加 `"dsh-ui-turn-rail": "workspace:^"`。
-4. 注册包：`tsconfig.client.json` reference + `tsconfig.base.json` 里包名的 paths 映射。
-5. `pnpm install` 并应用宿主插桩。
+```sh
+# 在应用运行的 profile 目录（或应用本身）里：
+npm install dsh-ui-turn-rail
+# 或：pnpm add dsh-ui-turn-rail
+```
+
+手动 `npm install` **不会**自动加 bundle 层——需要在 profile manifest 里声明，补丁才会插入插件行：
+
+```json
+// $DSH_HOME/profiles/web/package.json
+{
+  "dependencies": { "dsh-ui-turn-rail": "^0.1.0" },
+  "dsh": { "profile": { "bundles": ["dsh-ui-turn-rail"] } }
+}
+```
+
+或者直接运行 `dsh plugin --profile web add dsh-ui-turn-rail`，它会替你完成安装与 bundle 层对账（等价于方式一）。
+
+**然后应用宿主插桩并重建**，与方式一完全相同。
+
+### 发布到 npm（维护者）
+
+构建产物已提交，保证发布包立即可用；`src/` 有改动时请在 harness workspace 里重建（在插件所在的检出执行 `pnpm --filter dsh-ui-turn-rail bundle`），然后提交 `lib/`。
+
+```sh
+npm login
+npm publish
+```
+
+如果无 scope 的包名 `dsh-ui-turn-rail` 在 registry 上被占用，发布前请改 `package.json` 的 `name`（以及 `cordis.patch.yml` 里的行名）。
 
 ## 宿主插桩（无法打包的部分）
 
