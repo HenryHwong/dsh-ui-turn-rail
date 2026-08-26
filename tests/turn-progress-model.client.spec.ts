@@ -110,23 +110,23 @@ describe('deriveTurnProgress', () => {
     expect(summary!.startsWith('很')).toBe(true)
   })
 
-  it('splits the preview at the first sentence', () => {
+  it('keeps a multi-sentence question in full within the cap', () => {
     const progress = deriveTurnProgress(chatOf(
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: '修复计费显示。还有另一个问题？' }] } } },
     ), undefined)
-    expect(summaryOf(progress, 1)).toBe('修复计费显示。')
+    expect(summaryOf(progress, 1)).toBe('修复计费显示。还有另一个问题？')
   })
 
-  it('splits the preview at an ASCII sentence terminator', () => {
+  it('keeps ASCII-punctuated questions in full within the cap', () => {
     const progress = deriveTurnProgress(chatOf(
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: 'Fix billing. Also check X?' }] } } },
     ), undefined)
-    expect(summaryOf(progress, 1)).toBe('Fix billing.')
+    expect(summaryOf(progress, 1)).toBe('Fix billing. Also check X?')
   })
 
-  it('caps an overlong first sentence with an ellipsis', () => {
+  it('caps an overlong question with an ellipsis', () => {
     const long = '问'.repeat(70) + '。后面还有问题'
     const progress = deriveTurnProgress(chatOf(
       { 1: ['q1'] },
@@ -135,7 +135,15 @@ describe('deriveTurnProgress', () => {
     expect(summaryOf(progress, 1)).toBe('问'.repeat(60) + '…')
   })
 
-  it('keeps the whole text when the question starts with a terminator', () => {
+  it('caps by characters, not by sentence boundaries', () => {
+    const progress = deriveTurnProgress(chatOf(
+      { 1: ['q1'] },
+      { q1: { kind: 'user', data: { content: [{ type: 'text', text: '问'.repeat(30) + '。' + '答'.repeat(30) }] } } },
+    ), undefined)
+    expect(summaryOf(progress, 1)).toBe('问'.repeat(30) + '。' + '答'.repeat(29) + '…')
+  })
+
+  it('keeps a short question in full', () => {
     const progress = deriveTurnProgress(chatOf(
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: '！开头的问题' }] } } },

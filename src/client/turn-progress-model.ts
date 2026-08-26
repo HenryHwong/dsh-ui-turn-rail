@@ -51,19 +51,11 @@ function questionOf(chat: ChatSnapshot, keys: readonly string[]): { key: string;
   return undefined
 }
 
-/** Complete first sentence of a question, split at the first sentence terminator. */
-function firstSentence(text: string): string {
-  const end = text.search(/[。！？!?.]/)
-  if (end <= 0) return text
-  return text.slice(0, end + 1)
-}
-
-/** Single-line preview: the complete first sentence, capped with an ellipsis. */
+/** Single-line preview: the question text capped with an ellipsis. */
 function summarize(text: string): string {
-  const preview = firstSentence(text)
-  return preview.length > SUMMARY_MAX_CHARS
-    ? `${preview.slice(0, SUMMARY_MAX_CHARS)}…`
-    : preview
+  return text.length > SUMMARY_MAX_CHARS
+    ? `${text.slice(0, SUMMARY_MAX_CHARS)}…`
+    : text
 }
 
 /**
