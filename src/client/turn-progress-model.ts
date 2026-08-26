@@ -48,6 +48,13 @@ function questionOf(chat: ChatSnapshot, keys: readonly string[]): { key: string;
   return undefined
 }
 
+/** Complete first sentence of a question, split at the first sentence terminator. */
+function firstSentence(text: string): string {
+  const end = text.search(/[。！？!?.]/)
+  if (end <= 0) return text
+  return text.slice(0, end + 1)
+}
+
 /**
  * Derive the rail facts from the current chat window. Ticks target the
  * turn's first question (typed or picked from AI options) so a jump lands
@@ -67,9 +74,10 @@ export function deriveTurnProgress(chat: ChatSnapshot, totalTurns: number | unde
       ticks.push({ turn, key: first })
       continue
     }
-    const summary = question.text.length > SUMMARY_MAX_CHARS
-      ? `${question.text.slice(0, SUMMARY_MAX_CHARS)}…`
-      : question.text
+    const preview = firstSentence(question.text)
+    const summary = preview.length > SUMMARY_MAX_CHARS
+      ? `${preview.slice(0, SUMMARY_MAX_CHARS)}…`
+      : preview
     ticks.push({ turn, key: question.key, summary })
   }
   const loaded = new Set(ticks.map(tick => tick.turn))

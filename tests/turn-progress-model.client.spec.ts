@@ -73,13 +73,47 @@ describe('deriveTurnProgress', () => {
   })
 
   it('collapses and caps the question preview', () => {
-    const long = '  ' + '很长的提问内容。'.repeat(30)
+    const long = '  ' + '很长的提问内容'.repeat(30)
     const progress = deriveTurnProgress(chatOf(
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: long }] } } },
     ), undefined)
     expect(progress.ticks[0]?.summary).toBeDefined()
     expect(progress.ticks[0]!.summary!.endsWith('…')).toBe(true)
+    expect(progress.ticks[0]!.summary!.startsWith('很')).toBe(true)
+  })
+
+  it('splits the preview at the first sentence', () => {
+    const progress = deriveTurnProgress(chatOf(
+      { 1: ['q1'] },
+      { q1: { kind: 'user', data: { content: [{ type: 'text', text: '修复计费显示。还有另一个问题？' }] } } },
+    ), undefined)
+    expect(progress.ticks[0]?.summary).toBe('修复计费显示。')
+  })
+
+  it('splits the preview at an ASCII sentence terminator', () => {
+    const progress = deriveTurnProgress(chatOf(
+      { 1: ['q1'] },
+      { q1: { kind: 'user', data: { content: [{ type: 'text', text: 'Fix billing. Also check X?' }] } } },
+    ), undefined)
+    expect(progress.ticks[0]?.summary).toBe('Fix billing.')
+  })
+
+  it('caps an overlong first sentence with an ellipsis', () => {
+    const long = '问'.repeat(70) + '。后面还有问题'
+    const progress = deriveTurnProgress(chatOf(
+      { 1: ['q1'] },
+      { q1: { kind: 'user', data: { content: [{ type: 'text', text: long }] } } },
+    ), undefined)
+    expect(progress.ticks[0]?.summary).toBe('问'.repeat(60) + '…')
+  })
+
+  it('keeps the whole text when the question starts with a terminator', () => {
+    const progress = deriveTurnProgress(chatOf(
+      { 1: ['q1'] },
+      { q1: { kind: 'user', data: { content: [{ type: 'text', text: '！开头的问题' }] } } },
+    ), undefined)
+    expect(progress.ticks[0]?.summary).toBe('！开头的问题')
   })
 
   it('lists whole-log turns outside the window as placeholders in ascending order', () => {
