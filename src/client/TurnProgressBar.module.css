@@ -1,12 +1,23 @@
 /* Turn rail: a sticky zero-height strip pinned to the conversation scrollport
- * top, carrying a scrollable dot window (ten 9px dots + 7px gaps ≈ 153px) of
- * loaded turns and dashed placeholders for whole-log turns still outside the
- * window. */
+ * top, carrying a scrollable dot window (ten 16px rows in the 160px window)
+ * of loaded turns and dashed placeholders for whole-log turns still outside
+ * the window. A 2px track behind the dots keeps the rail visible even with no
+ * turns loaded; the thin window scrollbar shows how much of the rail remains. */
 .rail {
   position: sticky;
   top: 18px;
   z-index: 1;
   height: 0;
+}
+
+.rail::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 0;
+  width: 2px;
+  height: 160px;
+  background: var(--dsw-alias-border-l2);
 }
 
 .dots {
@@ -16,39 +27,59 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  max-height: 153px;
+  width: 24px;
+  max-height: 160px;
   overflow-y: auto;
-  scrollbar-width: none;
+  /* The scrollbar-gutter keeps the dot column centered whether or not the
+     window overflows; the WebKit bar rides in the 4px gutter it reserves. */
+  scrollbar-gutter: stable;
 }
 
 .dots::-webkit-scrollbar {
-  display: none;
+  width: 4px;
 }
 
+/* One loaded turn: a full-row hit area (20x16) with the dot drawn by
+   ::before, so hovering never misses between dots. */
 .tick {
-  width: 9px;
-  height: 9px;
+  position: relative;
+  width: 20px;
+  height: 16px;
   padding: 0;
   flex: none;
+  background: transparent;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.tick::before,
+.placeholder::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%);
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
   /* Solid page fill keeps each dot readable against the transcript behind it. */
   background: var(--dsw-alias-bg-base);
-  cursor: pointer;
-  transition: background 120ms ease;
 }
 
 .tick:hover {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
-.active {
+.active::before {
   background: var(--dsw-alias-brand-primary);
   border-color: var(--dsw-alias-brand-primary);
 }
 
 .placeholder {
   composes: tick;
+}
+
+.placeholder::before {
   border-style: dashed;
 }

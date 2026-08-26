@@ -218,12 +218,12 @@ describe('TurnProgressBar', () => {
     const dots = container.querySelector('[class*="dots"]') as HTMLElement
     const active = dots.querySelector('[data-turn="12"]') as HTMLElement
     // jsdom has no layout: give the window and the active dot real metrics so
-    // the follow effect can center it (11 dots above * 16px + half a dot
-    // − half the 153px window = 104, inside the 160px scroll range).
-    Object.defineProperty(dots, 'clientHeight', { value: 153, configurable: true })
-    Object.defineProperty(dots, 'scrollHeight', { value: 20 * 16 - 7, configurable: true })
+    // the follow effect can center it (11 rows above * 16px + half a row
+    // − half the 160px window = 104, inside the 160px scroll range).
+    Object.defineProperty(dots, 'clientHeight', { value: 160, configurable: true })
+    Object.defineProperty(dots, 'scrollHeight', { value: 20 * 16, configurable: true })
     Object.defineProperty(active, 'offsetTop', { value: 11 * 16, configurable: true })
-    Object.defineProperty(active, 'offsetHeight', { value: 9, configurable: true })
+    Object.defineProperty(active, 'offsetHeight', { value: 16, configurable: true })
     rerender(<TurnProgressBar
       currentTurn={12}
       loadingOlder={false}
@@ -239,6 +239,6 @@ describe('TurnProgressBar', () => {
       useWorkspaces={undefined as never}
       t={t as never}
     />)
-    expect(dots.scrollTop).toBe(11 * 16 + 4.5 - 76.5)
+    expect(dots.scrollTop).toBe(11 * 16 + 8 - 80)
   })
 })
