@@ -90,7 +90,7 @@ export function TurnProgressBar({
               data-turn={entry.turn}
               className={css.placeholder}
               aria-label={t('unloaded', { turn: String(entry.turn) })}
-              title={t('unloadedHint')}
+              title={`${t('unloaded', { turn: String(entry.turn) })} · ${t('unloadedHint')}`}
               onClick={() => {
                 pagesRef.current = 0
                 setLoadTargetTurn(entry.turn)

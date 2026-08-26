@@ -202,6 +202,12 @@ describe('TurnProgressBar', () => {
       .toBe('Turn 1: Fix the billing display')
   })
 
+  it('shows the turn number and load hint on an unloaded dot tooltip', () => {
+    renderRail({ chat: chatOf({ 2: ['q2'] }, { q2: QUESTION }), totalTurns: 2, hasMore: true })
+    expect(screen.getByRole('button', { name: 'Turn 1 (not loaded)' }).title)
+      .toBe('Turn 1 (not loaded) · Click to load earlier history')
+  })
+
   it('keeps the rail mounted with an empty dot set', () => {
     renderRail({ chat: chatOf({}) })
     expect(screen.getByRole('navigation')).toBeDefined()
