@@ -1,10 +1,11 @@
 /**
- * Turn-progress derivation: one tick per loaded turn keyed to its first
- * user-question node, placeholders for whole-log turns outside the window.
+ * Turn-progress derivation: a tick per turn whose question node is in the
+ * window (keyed to that node), unloaded entries for turns whose question is
+ * not in the window yet, all in ascending turn order.
  */
 import { describe, expect, it } from 'vitest'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-runtime/client'
-import { deriveTurnProgress } from '../src/client/turn-progress-model.ts'
+import { deriveTurnProgress, type TurnProgress } from '../src/client/turn-progress-model.ts'
 
 interface FixtureNode {
   kind: string
@@ -44,15 +45,21 @@ function chatOf(turns: Record<number, string[]>, nodes: Record<string, FixtureNo
 
 const QUESTION = { kind: 'user', data: { content: [{ type: 'text', text: '请修复计费显示' }] } } as const
 
+/** The loaded tick's summary for one turn, undefined when absent. */
+function summaryOf(progress: TurnProgress, turn: number): string | undefined {
+  const entry = progress.entries.find(candidate => candidate.turn === turn && candidate.kind === 'tick')
+  return entry?.kind === 'tick' ? entry.summary : undefined
+}
+
 describe('deriveTurnProgress', () => {
   it('keys each tick to the turn first user question, skipping preceding nodes', () => {
     const progress = deriveTurnProgress(chatOf(
       { 3: ['ctx3', 'q3', 'a3'], 4: ['q4'] },
       { ctx3: { kind: 'context', data: { content: [{ type: 'text', text: 'injected' }] } }, q3: QUESTION, a3: { kind: 'assistant' }, q4: QUESTION },
     ), undefined)
-    expect(progress.ticks).toEqual([
-      { turn: 3, key: 'q3', summary: '请修复计费显示' },
-      { turn: 4, key: 'q4', summary: '请修复计费显示' },
+    expect(progress.entries).toEqual([
+      { kind: 'tick', turn: 3, key: 'q3', summary: '请修复计费显示' },
+      { kind: 'tick', turn: 4, key: 'q4', summary: '请修复计费显示' },
     ])
   })
 
@@ -61,15 +68,34 @@ describe('deriveTurnProgress', () => {
       { 2: ['opt2', 'a2'] },
       { opt2: { kind: 'steering', data: { content: [{ type: 'text', text: '修复计费显示' }] } }, a2: { kind: 'assistant' } },
     ), undefined)
-    expect(progress.ticks).toEqual([{ turn: 2, key: 'opt2', summary: '修复计费显示' }])
+    expect(progress.entries).toEqual([{ kind: 'tick', turn: 2, key: 'opt2', summary: '修复计费显示' }])
   })
 
-  it('falls back to the first node when a turn has no user text', () => {
+  it('marks a turn without a question node as unloaded', () => {
     const progress = deriveTurnProgress(chatOf(
       { 3: ['a3'] },
       { a3: { kind: 'assistant', data: { content: [{ type: 'text', text: 'done' }] } } },
     ), undefined)
-    expect(progress.ticks).toEqual([{ turn: 3, key: 'a3' }])
+    expect(progress.entries).toEqual([{ kind: 'unloaded', turn: 3 }])
+  })
+
+  it('keeps a boundary turn unloaded while only its reply is in the window', () => {
+    const progress = deriveTurnProgress(chatOf(
+      { 2: ['a2'] },
+      { a2: { kind: 'assistant', data: { content: [{ type: 'text', text: 'reply' }] } } },
+    ), 2)
+    expect(progress.entries).toEqual([
+      { kind: 'unloaded', turn: 1 },
+      { kind: 'unloaded', turn: 2 },
+    ])
+  })
+
+  it('marks a question node without text as a loaded tick without summary', () => {
+    const progress = deriveTurnProgress(chatOf(
+      { 1: ['q1'] },
+      { q1: { kind: 'user', data: { content: [] } } },
+    ), undefined)
+    expect(progress.entries).toEqual([{ kind: 'tick', turn: 1, key: 'q1' }])
   })
 
   it('collapses and caps the question preview', () => {
@@ -78,9 +104,10 @@ describe('deriveTurnProgress', () => {
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: long }] } } },
     ), undefined)
-    expect(progress.ticks[0]?.summary).toBeDefined()
-    expect(progress.ticks[0]!.summary!.endsWith('…')).toBe(true)
-    expect(progress.ticks[0]!.summary!.startsWith('很')).toBe(true)
+    const summary = summaryOf(progress, 1)
+    expect(summary).toBeDefined()
+    expect(summary!.endsWith('…')).toBe(true)
+    expect(summary!.startsWith('很')).toBe(true)
   })
 
   it('splits the preview at the first sentence', () => {
@@ -88,7 +115,7 @@ describe('deriveTurnProgress', () => {
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: '修复计费显示。还有另一个问题？' }] } } },
     ), undefined)
-    expect(progress.ticks[0]?.summary).toBe('修复计费显示。')
+    expect(summaryOf(progress, 1)).toBe('修复计费显示。')
   })
 
   it('splits the preview at an ASCII sentence terminator', () => {
@@ -96,7 +123,7 @@ describe('deriveTurnProgress', () => {
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: 'Fix billing. Also check X?' }] } } },
     ), undefined)
-    expect(progress.ticks[0]?.summary).toBe('Fix billing.')
+    expect(summaryOf(progress, 1)).toBe('Fix billing.')
   })
 
   it('caps an overlong first sentence with an ellipsis', () => {
@@ -105,7 +132,7 @@ describe('deriveTurnProgress', () => {
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: long }] } } },
     ), undefined)
-    expect(progress.ticks[0]?.summary).toBe('问'.repeat(60) + '…')
+    expect(summaryOf(progress, 1)).toBe('问'.repeat(60) + '…')
   })
 
   it('keeps the whole text when the question starts with a terminator', () => {
@@ -113,22 +140,34 @@ describe('deriveTurnProgress', () => {
       { 1: ['q1'] },
       { q1: { kind: 'user', data: { content: [{ type: 'text', text: '！开头的问题' }] } } },
     ), undefined)
-    expect(progress.ticks[0]?.summary).toBe('！开头的问题')
+    expect(summaryOf(progress, 1)).toBe('！开头的问题')
   })
 
-  it('lists whole-log turns outside the window as placeholders in ascending order', () => {
-    const progress = deriveTurnProgress(chatOf({ 6: ['n6a'], 7: ['n7a'] }), 10)
-    expect(progress.placeholders).toEqual([1, 2, 3, 4, 5, 8, 9, 10])
+  it('interleaves loaded ticks and unloaded turns in ascending order', () => {
+    const progress = deriveTurnProgress(chatOf(
+      { 2: ['q2'], 3: ['a3'], 4: ['q4'] },
+      { q2: QUESTION, a3: { kind: 'assistant' }, q4: QUESTION },
+    ), 5)
+    expect(progress.entries).toEqual([
+      { kind: 'unloaded', turn: 1 },
+      { kind: 'tick', turn: 2, key: 'q2', summary: '请修复计费显示' },
+      { kind: 'unloaded', turn: 3 },
+      { kind: 'tick', turn: 4, key: 'q4', summary: '请修复计费显示' },
+      { kind: 'unloaded', turn: 5 },
+    ])
   })
 
-  it('produces no placeholders without the whole-log turn count', () => {
+  it('produces no whole-log entries without the turn count', () => {
     const progress = deriveTurnProgress(chatOf({ 2: ['n2a'] }), undefined)
-    expect(progress.placeholders).toEqual([])
+    expect(progress.entries).toEqual([{ kind: 'unloaded', turn: 2 }])
   })
 
   it('omits turns whose window has no rendered node', () => {
     const progress = deriveTurnProgress(chatOf({ 1: [] }), 3)
-    expect(progress.ticks).toEqual([])
-    expect(progress.placeholders).toEqual([1, 2, 3])
+    expect(progress.entries).toEqual([
+      { kind: 'unloaded', turn: 1 },
+      { kind: 'unloaded', turn: 2 },
+      { kind: 'unloaded', turn: 3 },
+    ])
   })
 })

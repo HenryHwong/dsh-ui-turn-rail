@@ -1,11 +1,11 @@
 /**
  * Turn progress rail: a sticky dot strip over the conversation scrollport
- * with one dot per loaded turn and dashed placeholders for whole-log turns
- * still outside the window. The dot window shows about ten entries and
- * scrolls internally; the active turn's dot follows into view as the reader
- * moves. A loaded dot scrolls the transcript to that turn's first question;
- * one placeholder click pages older history all the way to the target turn
- * and lands on its question.
+ * with one dot per turn and dashed placeholders for turns whose question is
+ * not in the window yet. The dot window shows about ten entries and scrolls
+ * internally; the active turn's dot follows into view as the reader moves. A
+ * loaded dot scrolls the transcript to that turn's question; one placeholder
+ * click pages older history all the way to the target turn and lands on its
+ * question.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -13,7 +13,7 @@ import type { ChatTurnRailOwnerProps } from '@deepseek-ai/dsh-client-ui-conversa
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: pulls the sessionStats projection merge so useProjection('sessionStats') resolves.
 import type {} from '@deepseek-ai/dsh-session-stats/client'
-import { deriveTurnProgress } from './turn-progress-model.ts'
+import { deriveTurnProgress, type TurnRailEntry } from './turn-progress-model.ts'
 import css from './TurnProgressBar.module.css'
 
 /** Hard page cap for one placeholder click; 500 pages × 50 messages covers any real transcript. */
@@ -39,23 +39,26 @@ export function TurnProgressBar({
   // Derive the rail facts from the live chat window, like the chat view does.
   const chat = useSession(s => s.chat)
   const totalTurns = useProjection('sessionStats')?.turns
-  const { ticks, placeholders } = useMemo(
+  const { entries } = useMemo(
     () => deriveTurnProgress(chat, totalTurns),
     [chat, totalTurns],
   )
 
   // One placeholder click loads every older page until the target turn's
-  // question is in the window (its tick carries a summary), then jumps
-  // straight to that question row. A page boundary can land the turn's first
-  // node while its user message sits in an older page, so the loop keeps
-  // paging until the summary appears or history runs out.
+  // question is in the window (the turn becomes a tick), then jumps straight
+  // to that question row. A tick exists only when the question node is in the
+  // window, so the loop stops as soon as it appears; a turn that never had a
+  // question pages to the end of history and stops without a jump.
   const [loadTargetTurn, setLoadTargetTurn] = useState<number | undefined>(undefined)
   const pagesRef = useRef(0)
   useEffect(() => {
     const target = loadTargetTurn
     if (target === undefined || loadingOlder) return
-    const loaded = ticks.find(tick => tick.turn === target)
-    if (loaded !== undefined && (loaded.summary !== undefined || !hasMore)) {
+    const loaded = entries.find(
+      (entry): entry is Extract<TurnRailEntry, { kind: 'tick' }> =>
+        entry.kind === 'tick' && entry.turn === target,
+    )
+    if (loaded !== undefined) {
       setLoadTargetTurn(undefined)
       onJump(loaded.key)
       return
@@ -70,39 +73,41 @@ export function TurnProgressBar({
       return
     }
     void onLoadOlder()
-  }, [loadTargetTurn, loadingOlder, hasMore, ticks, onJump, onLoadOlder])
+  }, [loadTargetTurn, loadingOlder, hasMore, entries, onJump, onLoadOlder])
 
   const turnLabel = (turn: number): string => t('turn', { turn: String(turn) })
-  const tickLabel = (tick: { turn: number; summary?: string }): string => tick.summary === undefined
+  const tickLabel = (tick: Extract<TurnRailEntry, { kind: 'tick' }>): string => tick.summary === undefined
     ? turnLabel(tick.turn)
     : t('summary', { turn: String(tick.turn), summary: tick.summary })
   return (
     <div className={css.rail} role="navigation" aria-label={t('bar')}>
       <div ref={dotsRef} className={css.dots}>
-        {placeholders.map(turn => (
-          <button
-            key={`placeholder-${turn}`}
-            type="button"
-            className={css.placeholder}
-            aria-label={t('unloaded', { turn: String(turn) })}
-            title={t('unloadedHint')}
-            onClick={() => {
-              pagesRef.current = 0
-              setLoadTargetTurn(turn)
-            }}
-          />
-        ))}
-        {ticks.map(tick => (
-          <button
-            key={tick.key}
-            type="button"
-            data-turn={tick.turn}
-            className={tick.turn === currentTurn ? `${css.tick} ${css.active}` : css.tick}
-            aria-label={t('jump', { turnLabel: turnLabel(tick.turn) })}
-            title={tickLabel(tick)}
-            onClick={() => onJump(tick.key)}
-          />
-        ))}
+        {entries.map(entry => entry.kind === 'unloaded'
+          ? (
+            <button
+              key={`unloaded-${entry.turn}`}
+              type="button"
+              data-turn={entry.turn}
+              className={css.placeholder}
+              aria-label={t('unloaded', { turn: String(entry.turn) })}
+              title={t('unloadedHint')}
+              onClick={() => {
+                pagesRef.current = 0
+                setLoadTargetTurn(entry.turn)
+              }}
+            />
+          )
+          : (
+            <button
+              key={entry.key}
+              type="button"
+              data-turn={entry.turn}
+              className={entry.turn === currentTurn ? `${css.tick} ${css.active}` : css.tick}
+              aria-label={t('jump', { turnLabel: turnLabel(entry.turn) })}
+              title={tickLabel(entry)}
+              onClick={() => onJump(entry.key)}
+            />
+          ))}
       </div>
     </div>
   )

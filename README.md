@@ -11,7 +11,7 @@ Turn progress rail plugin for the [DeepSeek Harness](https://github.com/deepseek
 ## Features
 
 - **Always-visible rail.** The dot strip is sticky to the conversation scrollport, so it stays in view while the transcript scrolls — even in very long conversations.
-- **One dot per loaded turn** plus dashed placeholders for whole-log turns still outside the loaded window.
+- **One dot per turn whose question is loaded**, plus dashed placeholders for turns whose question is still outside the window. AI replies and reasoning never count as a loaded question: a turn whose question has not been paged in yet stays a placeholder.
 - **Question summaries.** Hover a dot to see that turn's first question as a one-line preview. Both typed input (`user` nodes) and picked AI options (`steering` nodes) produce summaries.
 - **One-click deep-history load.** Click a placeholder and the plugin pages every older batch until the target turn's question is actually in the window (a page boundary can land a turn's first node while its question sits in an older page), then jumps straight to that question row.
 - **Click a loaded dot** to scroll the transcript to that turn's question.
